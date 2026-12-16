@@ -192,6 +192,9 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     <div class="sw"><label title="Бурштиновий"><input type="radio" name="ac" value="#f5b301" aria-label="Бурштиновий"><span style="--c:#f5b301"></span></label><label title="Зелений"><input type="radio" name="ac" value="#34c77b" aria-label="Зелений"><span style="--c:#34c77b"></span></label><label title="Блакитний"><input type="radio" name="ac" value="#3fb4f2" aria-label="Блакитний"><span style="--c:#3fb4f2"></span></label><label title="Кораловий"><input type="radio" name="ac" value="#ff8466" aria-label="Кораловий"><span style="--c:#ff8466"></span></label><label title="Бузковий"><input type="radio" name="ac" value="#b89cff" aria-label="Бузковий"><span style="--c:#b89cff"></span></label></div>
     <label class="tg">Компактний режим <input type="checkbox" id="cm" role="switch"></label>
     <p class="note">Лише одна адреса й головне, великими цифрами.</p>
+    <label class="tg">Звук, коли дають світло <input type="checkbox" id="snd" role="switch"></label>
+    <button class="btn" type="button" id="sndtest" style="justify-self:start">Послухати звук</button>
+    <p class="note" style="font-size:12.5px">Тихий дзвіночок, коли за графіком вашої групи закінчується відключення. Звучить лише тоді, коли додаток відкритий на екрані: закрита сторінка звук відтворити не може. Якщо телефон на беззвучному, його не буде чути.</p>
     <div class="lbl">Мої дані</div>
     <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік, однаковий для всіх. Як і будь-який сайт, GitHub, де він розміщений, бачить звичайні відвідування, але не ваші дані.</p>
     <button class="btn dan" type="button" id="wipe">Стерти все з цього пристрою</button>
@@ -203,7 +206,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
 const GROUPS=[];for(let a=1;a<=6;a++)for(let b=1;b<=2;b++)GROUPS.push(a+'.'+b);
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const DEF={th:'auto',ac:'#f5b301',cm:false};let cfg={...DEF,...LS.get('svitlo-cfg',{})};
+const DEF={th:'auto',ac:'#f5b301',cm:false,snd:false};let cfg={...DEF,...LS.get('svitlo-cfg',{})};
 let places=LS.get('svitlo-places',[]).filter(p=>p&&p.id&&GROUPS.includes(p.group));
 let hist=LS.get('svitlo-history',{});
 let sel=LS.get('svitlo-sel','');if(!places.some(p=>p.id===sel))sel=places[0]?.id||'';
@@ -321,20 +324,31 @@ document.addEventListener('click',e=>{
   else if(t.id==='fcancel')$('dlg').close();
   else if(t.id==='fdel'){places=places.filter(p=>p.id!==editId);sel=places[0]?.id||'';savePlaces();$('dlg').close();render()}
   else if(t.id==='sync-btn')load();
-  else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
+  else if(t.id==='sndtest'){unlock();chime()}
+  else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;$('snd').checked=!!cfg.snd;try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
   else if(t.id==='wipe'){if(t.dataset.sure){for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg'])try{localStorage.removeItem(k)}catch(x){}
       places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
     else{t.dataset.sure='1';t.textContent='Так, стерти все'}}
 });
-$('sf').addEventListener('change',()=>{const f=$('sf');cfg={th:f.th.value||'auto',ac:f.ac.value||DEF.ac,cm:$('cm').checked};LS.set('svitlo-cfg',cfg);applyCfg();render()});
+$('sf').addEventListener('change',()=>{const f=$('sf');cfg={th:f.th.value||'auto',ac:f.ac.value||DEF.ac,cm:$('cm').checked,snd:$('snd').checked};if(cfg.snd)unlock();LS.set('svitlo-cfg',cfg);applyCfg();render()});
 $('f').addEventListener('submit',e=>{e.preventDefault();
   const group=$('fg').value,name=$('fn').value.trim(),address=$('fa').value.trim();
   if(!GROUPS.includes(group)){$('ferr').textContent='Оберіть групу відключень.';return}
   if(editId){const p=places.find(x=>x.id===editId);Object.assign(p,{name:name||'Група '+group,address,group})}
   else{const id='p'+Date.now().toString(36);places.push({id,name:name||(places.length?'Адреса '+(places.length+1):'Дім'),address,group});sel=id}
   savePlaces();remember();$('dlg').close();render()});
-let tm=null;function tick(){clearTimeout(tm);if(document.hidden)return;render();tm=setTimeout(tick,60000-Date.now()%60000+300)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(Date.now()-loadedAt>60000)load()}});
+// Звук: тихий дзвіночок, створений у браузері (без файлів).
+let actx=null;function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+function chime(){if(!actx)unlock();if(!actx)return;const t0=actx.currentTime+.05;
+  [[1318.5,0],[1760,.18],[2637,.36]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.12,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0008,t0+d+1.1);
+    o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+1.2)})}
+addEventListener('pointerdown',()=>{if(cfg.snd)unlock()},{passive:true});
+let lastKind={};
+function checkSound(){const n=kyivNow();for(const p of places){const k=stateOf(p,n).kind;
+  if(cfg.snd&&p.id===sel&&lastKind[p.id]==='off'&&k==='on')chime();lastKind[p.id]=k}}
+let tm=null;function tick(){clearTimeout(tm);if(document.hidden)return;checkSound();render();tm=setTimeout(tick,60000-Date.now()%60000+300)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastKind={};tick();if(Date.now()-loadedAt>60000)load()}});
 data=LS.get('svitlo-last',null);tick();load();
 if(!places.length)setTimeout(()=>{if(!places.length)openForm(null)},700);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
