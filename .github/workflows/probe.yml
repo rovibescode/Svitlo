@@ -1,0 +1,19 @@
+name: Перевірка пошуку адрес (тимчасово)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        run: |
+          set +e
+          echo "== CORS menus"; curl -s -m 20 -D - -o /dev/null -H 'Origin: https://rovibescode.github.io' 'https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic' | grep -i -E '^(HTTP|access-control)'
+          curl -s -m 20 https://poweron.loe.lviv.ua/ -o home.html; echo "== home size $(wc -c < home.html)"
+          grep -oE '(src|href)="[^"]+\.(js|json)[^"]*"' home.html | head -40
+          for s in $(grep -oE 'src="[^"]+\.js[^"]*"' home.html | sed -E 's/src="([^"]+)"/\1/'); do
+            case "$s" in http*) u="$s";; /*) u="https://poweron.loe.lviv.ua$s";; *) u="https://poweron.loe.lviv.ua/$s";; esac
+            curl -s -m 20 "$u" -o b.js; echo "== $u $(wc -c < b.js)"
+            grep -oE '"[^"]{0,40}(api|pw_|street|city|cities|building|house|otg|search|account)[^"]{0,80}"' b.js | sort -u | head -80
+            grep -oE 'https?://[a-z0-9.-]+\.[a-z]{2,}[^"'"'"' ]{0,80}' b.js | sort -u | head -40
+          done
