@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)">
+<title>Графік світла</title>
+<meta name="description" content="Графік відключень світла Львівобленерго для вашої групи. Адреса й група зберігаються лише у вашому браузері.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0c0d10);--card:light-dark(#ffffff,#16181d);--ink:light-dark(#15171c,#eceef2);--soft:light-dark(#6a707b,#959ba6);--faint:light-dark(#a2a7b0,#5c616b);--line:light-dark(#e8e9ed,#262930);--sun:#f5b301;--off:light-dark(#3a4150,#5b6476);--ok:#2fa865;--bad:#e0484d;--warn:#d89a0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px max(36px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px 12px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--sun);display:grid;place-items:center;flex:none}
+.logo svg{width:20px;height:20px}
+.tr{display:flex;align-items:center;gap:6px}
+.clock{color:var(--soft);font-weight:600;font-size:14px}
+.icb{width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--soft)}
+.icb:active{transform:scale(.92);background:var(--line)}.icb svg{width:22px;height:22px}
+.places{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:none}
+.places::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;border-radius:999px;border:0;background:var(--card);padding:6px 14px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;color:var(--soft);box-shadow:0 1px 2px light-dark(rgba(20,24,32,.06),transparent);transition:background-color .2s,color .2s,transform .12s}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.chip .dot.on{background:var(--sun)}.chip .dot.off{background:var(--off)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.chip.add{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.chip:active{transform:scale(.96)}
+.card{background:var(--card);border-radius:22px;padding:20px 18px;margin:0 0 12px;box-shadow:0 1px 2px light-dark(rgba(20,24,32,.05),transparent),0 8px 24px light-dark(rgba(20,24,32,.04),transparent)}
+.hero{display:grid;gap:18px}
+.kick{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--soft);font-weight:600}
+.big{display:flex;align-items:center;gap:12px;font-size:clamp(34px,10vw,48px);line-height:1.05;font-weight:800;margin:8px 0 0;letter-spacing:-.02em}
+.big::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--off);flex:none}
+.hero.on .big::before{background:var(--sun);box-shadow:0 0 0 5px color-mix(in srgb,var(--sun) 25%,transparent)}
+.hero.none .big::before{display:none}.hero.none .big{font-size:26px}
+.hero.none .ringw,.hero.none .next{display:none}.hero.none .cdl{font-size:15px;color:var(--soft)}
+.mid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.hero.none .mid{display:block}
+.ringw{position:relative;width:min(40vw,170px);aspect-ratio:1}
+.ringw svg{position:absolute;inset:0;width:100%;height:100%}
+.cd{display:grid;gap:2px}
+.cdl{font-weight:600;font-size:14px;color:var(--soft)}
+.cdv{font-size:clamp(28px,8vw,36px);font-weight:800;line-height:1.1}
+.cdv small{font-size:.5em;font-weight:700;margin:0 .3em 0 .1em;color:var(--soft)}
+.next{font-weight:600;font-size:16px;margin-top:6px}
+@media(max-width:360px){.mid{grid-template-columns:minmax(0,1fr)}.ringw{width:180px;justify-self:center}}
+.sync{display:flex;align-items:center;gap:10px;padding:2px 4px 14px}
+.sync .sd{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.sync.ok .sd{background:var(--ok)}.sync.err .sd{background:var(--bad)}.sync.old .sd{background:var(--warn)}
+.sync .st{flex:1;display:grid;line-height:1.35}
+.sync .st b{font-size:14px;font-weight:600}.sync .st small{color:var(--soft);font-size:12.5px}
+.btn{min-height:44px;border-radius:12px;border:0;background:var(--card);padding:8px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);transition:transform .12s}
+.btn:active:not([disabled]){transform:scale(.96)}
+.btn svg{width:16px;height:16px}
+.btn.pri{background:var(--ink);color:var(--card)}
+.btn.dan{color:var(--bad);background:transparent;padding-inline:4px}
+.btn[disabled]{opacity:.5;cursor:default}
+form .btn:not(.pri){background:var(--bg)}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ch h2{font-size:17px;margin:0;font-weight:700}
+.ch span{color:var(--soft);font-size:14px;font-weight:500}
+.barw{position:relative;padding-top:24px}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--sun);overflow:hidden}
+.seg{position:absolute;top:0;bottom:0;background:var(--off)}
+.pastm{position:absolute;top:0;bottom:0;left:0;background:var(--card);opacity:.55}
+.nowl{position:absolute;top:18px;height:24px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.nowt{position:absolute;top:0;transform:translateX(-50%);font-weight:700;font-size:12px;white-space:nowrap}
+.nowt.l{transform:none}.nowt.r{transform:translateX(-100%)}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--faint);font-weight:600;margin-top:8px}
+.ticks i{position:absolute;font-style:normal;transform:translateX(-50%)}
+.ticks i:first-child{transform:none}.ticks i:last-child{transform:translateX(-100%)}
+.wins{margin-top:12px}
+.win{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.wt{font-size:17px;font-weight:700}
+.wc{font-size:14px;color:var(--soft);font-weight:600;text-align:right}
+.win.now .wc{color:var(--ink);font-weight:700}
+.win.past,.win.past .wc{color:var(--faint)}
+.unk{color:var(--soft);font-size:15px}
+.free{margin-top:12px;color:var(--soft);font-weight:600}
+.hist .win{padding:9px 0}.hist .wt{font-size:15px}.hist .wd{font-size:13px;color:var(--soft);font-weight:500}
+.meta{color:var(--faint);font-size:12.5px;display:grid;gap:4px;padding:4px 4px}
+.meta a{color:inherit}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.note{color:var(--soft);font-size:14px;margin:0}
+dialog{border:0;border-radius:22px;padding:0;max-width:min(520px,calc(100vw - 24px));width:100%;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+form{padding:22px;display:grid;gap:12px}
+form h2{margin:0 0 4px;font-size:19px;font-weight:700}
+label{display:grid;gap:5px;font-weight:600;font-size:14px}
+label small{font-weight:500;color:var(--soft)}
+input,select{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.err{color:var(--bad);font-size:14px}.err:empty{display:none}
+.lbl{font-weight:600;font-size:14px;color:var(--soft);margin:2px 0 -4px}
+.thm{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);border-radius:14px;padding:4px}
+.thm label,.sw label{display:block;margin:0;cursor:pointer}.thm input,.sw input{position:absolute;opacity:0;pointer-events:none}
+.thm span{display:grid;place-items:center;min-height:42px;border-radius:11px;font-weight:600;font-size:15px;color:var(--soft)}
+.thm input:checked+span{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sw{display:flex;gap:12px;flex-wrap:wrap}
+.sw span{display:block;width:44px;height:44px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--ink)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}
+.tg input{appearance:none;-webkit-appearance:none;width:52px;height:32px;min-height:0;padding:0;border:0;border-radius:16px;background:var(--line);position:relative;flex:none;transition:background-color .2s}
+.tg input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.tg input:checked{background:var(--ink)}.tg input:checked::after{transform:translateX(20px)}
+:root[data-compact] #places,:root[data-compact] #days,:root[data-compact] #hist,:root[data-compact] #meta,:root[data-compact] .ringw{display:none}
+:root[data-compact] .mid{grid-template-columns:minmax(0,1fr)}
+:root[data-compact] .cdv{font-size:clamp(56px,18vw,88px)}
+.in{animation:in .26s cubic-bezier(.2,.7,.3,1) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
+@keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media(max-width:600px){dialog{margin:auto auto 0;max-width:100%;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+#splash{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--bg);transition:opacity .38s ease,visibility .38s}
+#splash.out{opacity:0;visibility:hidden}
+.sp{display:flex;flex-direction:column;align-items:center;gap:16px}
+.sp-tile{position:relative;width:88px;height:88px;border-radius:26px;background:var(--sun);display:grid;place-items:center;animation:spIn .55s cubic-bezier(.2,.8,.2,1) both}
+.sp-tile::before{content:"";position:absolute;inset:-18px;border-radius:40px;background:var(--sun);filter:blur(22px);opacity:0;z-index:-1;animation:spGlow 1.4s ease-in-out .4s infinite alternate}
+.sp-tile svg{width:54px;height:54px;animation:spBulb 1.4s ease-in-out .4s infinite alternate}
+.sp-t{font-size:21px;font-weight:650;color:var(--ink)}
+.sp-bar{width:120px;height:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.sp-bar i{display:block;width:40%;height:100%;border-radius:4px;background:var(--sun);animation:spRun 1.1s cubic-bezier(.45,0,.55,1) infinite}
+.sp-s{font-size:14px;color:var(--soft)}
+@keyframes spIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes spGlow{from{opacity:.05}to{opacity:.45}}
+@keyframes spBulb{from{opacity:.72;transform:scale(.97)}to{opacity:1;transform:scale(1.03)}}
+@keyframes spRun{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="splash" role="status" aria-label="Завантаження графіка"><div class="sp">
+  <div class="sp-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#15171c"><path d="M12 3.2a5.8 5.8 0 0 0-3.4 10.5c.5.4.9 1 .9 1.7v.6h5v-.6c0-.7.4-1.3.9-1.7A5.8 5.8 0 0 0 12 3.2z"/><path d="M9.6 18.2h4.8v.6a2 2 0 0 1-2 2h-.8a2 2 0 0 1-2-2z"/></svg></div>
+  <div class="sp-t">Графік світла</div>
+  <div class="sp-bar" aria-hidden="true"><i></i></div>
+  <div class="sp-s">Оновлюю графік…</div>
+</div></div>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#15171c"><path d="M12 3.2a5.8 5.8 0 0 0-3.4 10.5c.5.4.9 1 .9 1.7v.6h5v-.6c0-.7.4-1.3.9-1.7A5.8 5.8 0 0 0 12 3.2z"/><path d="M9.6 18.2h4.8v.6a2 2 0 0 1-2 2h-.8a2 2 0 0 1-2-2z"/></svg></span>Графік світла</div>
+    <div class="tr"><div class="clock" id="clock"></div><button class="icb" id="setb" type="button" aria-label="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+  </div>
+  <nav class="places" id="places" aria-label="Мої адреси"></nav>
+
+  <section class="card hero none" id="hero" aria-live="polite">
+    <div>
+      <div class="kick"><span id="pname"></span><span id="psub"></span></div>
+      <div class="big" id="state">Завантаження…</div>
+    </div>
+    <div class="mid">
+      <div class="ringw"><svg id="ring" viewBox="0 0 240 240" role="img" aria-label="Коло доби"></svg></div>
+      <div class="cd"><div class="cdl" id="cdl"></div><div class="cdv" id="cdv"></div><div class="next" id="next"></div></div>
+    </div>
+    <div class="row" id="heroact"></div>
+  </section>
+
+  <div class="sync" id="sync" role="status"><span class="sd"></span><div class="st"><b id="sync-t">Оновлюю дані…</b><small id="sync-s"></small></div><button class="btn" id="sync-btn" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="sync-bl">Оновити</span></button></div>
+
+  <div id="days"></div>
+  <div id="hist"></div>
+  <div class="meta" id="meta"></div>
+</div>
+
+<dialog id="dlg">
+  <form id="f" novalidate>
+    <h2 id="fh">Моя адреса</h2>
+    <label>Назва <small>наприклад, «Дім» або «Офіс»</small><input id="fn" maxlength="40" autocomplete="off"></label>
+    <label>Адреса <small>необов’язково, бачите лише ви</small><input id="fa" maxlength="80" autocomplete="street-address"></label>
+    <label>Група відключень
+      <select id="fg" required><option value="">Оберіть групу</option></select>
+    </label>
+    <p class="note">Не знаєте групу? Знайдіть свою адресу на <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">сайті Львівобленерго</a> і поверніться сюди.</p>
+    <p class="note">Адреса й група зберігаються лише в цьому браузері. На сервер вони не потрапляють.</p>
+    <div class="err" id="ferr"></div>
+    <div class="row"><button class="btn pri" type="submit">Зберегти</button><button class="btn" type="button" id="fcancel">Скасувати</button><button class="btn dan" type="button" id="fdel" hidden>Видалити</button></div>
+  </form>
+</dialog>
+
+<dialog id="setd">
+  <form id="sf" method="dialog">
+    <h2>Налаштування</h2>
+    <div class="lbl">Тема</div>
+    <div class="thm"><label><input type="radio" name="th" value="auto"><span>Авто</span></label><label><input type="radio" name="th" value="light"><span>Світла</span></label><label><input type="radio" name="th" value="dark"><span>Темна</span></label></div>
+    <div class="lbl">Колір</div>
+    <div class="sw"><label title="Бурштиновий"><input type="radio" name="ac" value="#f5b301" aria-label="Бурштиновий"><span style="--c:#f5b301"></span></label><label title="Зелений"><input type="radio" name="ac" value="#34c77b" aria-label="Зелений"><span style="--c:#34c77b"></span></label><label title="Блакитний"><input type="radio" name="ac" value="#3fb4f2" aria-label="Блакитний"><span style="--c:#3fb4f2"></span></label><label title="Кораловий"><input type="radio" name="ac" value="#ff8466" aria-label="Кораловий"><span style="--c:#ff8466"></span></label><label title="Бузковий"><input type="radio" name="ac" value="#b89cff" aria-label="Бузковий"><span style="--c:#b89cff"></span></label></div>
+    <label class="tg">Компактний режим <input type="checkbox" id="cm" role="switch"></label>
+    <p class="note">Лише одна адреса й головне, великими цифрами.</p>
+    <div class="lbl">Мої дані</div>
+    <p class="note">Адреси, групи й історія графіків зберігаються лише на цьому пристрої.</p>
+    <button class="btn dan" type="button" id="wipe">Стерти все з цього пристрою</button>
+    <div class="row"><button class="btn pri" type="submit">Готово</button></div>
+  </form>
+</dialog>
+<script>
+{
+const GROUPS=[];for(let a=1;a<=6;a++)for(let b=1;b<=2;b++)GROUPS.push(a+'.'+b);
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={th:'auto',ac:'#f5b301',cm:false};let cfg={...DEF,...LS.get('svitlo-cfg',{})};
+let places=LS.get('svitlo-places',[]).filter(p=>p&&p.id&&GROUPS.includes(p.group));
+let hist=LS.get('svitlo-history',{});
+let sel=LS.get('svitlo-sel','');if(!places.some(p=>p.id===sel))sel=places[0]?.id||'';
+let data=null,syncSt='loading',loadedAt=0,loading=false,editId=null;
+function applyCfg(){const r=document.documentElement;if(cfg.th==='auto')delete r.dataset.theme;else r.dataset.theme=cfg.th;
+  r.style.setProperty('--sun',/^#[0-9a-f]{6}$/i.test(cfg.ac)?cfg.ac:DEF.ac);if(cfg.cm)r.dataset.compact='';else delete r.dataset.compact}
+applyCfg();
+const TZ=(()=>{try{new Intl.DateTimeFormat('en',{timeZone:'Europe/Kyiv'});return 'Europe/Kyiv'}catch(e){return 'Europe/Kiev'}})();
+const MONTHS=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const WD=['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cur=()=>places.find(p=>p.id===sel)||null;
+function kyivNow(){const p={};for(const x of new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date()))p[x.type]=x.value;
+  const h=+p.hour%24;return {date:`${p.year}-${p.month}-${p.day}`,min:h*60+ +p.minute+ +p.second/60,hm:`${String(h).padStart(2,'0')}:${p.minute}`}}
+const addDays=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
+const nice=d=>{const t=new Date(d+'T12:00:00Z');return `${WD[t.getUTCDay()]}, ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`};
+const short=d=>{const t=new Date(d+'T12:00:00Z');return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`};
+const toMin=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
+const dur=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return h?`${h} год${mm?' '+mm+' хв':''}`:`${mm} хв`};
+const durBig=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return (h?`${h}<small>год</small>`:'')+`${mm}<small>хв</small>`};
+const hmOf=m=>{m=Math.floor(m)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const hmAt=t=>new Intl.DateTimeFormat('uk-UA',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(t));
+
+// Графік групи на дату: з даних сайту, а якщо їх нема, з історії на цьому пристрої.
+function dayRec(group,date){
+  const d=data&&Array.isArray(data.days)?data.days.find(x=>x&&x.date===date):null;
+  if(d&&d.groups&&Array.isArray(d.groups[group]))return {off:d.groups[group],asOf:d.asOf||''};
+  const h=hist[date]&&hist[date][group];return h&&Array.isArray(h.off)?h:null}
+function offOf(group,date){const r=dayRec(group,date);return r?r.off.map(o=>[toMin(o.from),toMin(o.to),String(o.from),String(o.to)]).filter(o=>o[1]>o[0]).sort((a,b)=>a[0]-b[0]):null}
+function stateOf(p,n){
+  if(!p)return {kind:'none'};
+  const today=offOf(p.group,n.date),tomo=offOf(p.group,addDays(n.date,1));
+  if(!today)return {kind:'stale'};
+  const c=today.find(o=>n.min>=o[0]&&n.min<o[1]);
+  if(c){let end=c[1],lbl=c[3];if(end>=1440&&tomo&&tomo[0]&&tomo[0][0]===0){end=1440+tomo[0][1];lbl=tomo[0][3]+' завтра'}
+    return {kind:'off',next:'Увімкнуть о '+lbl,cdl:'До увімкнення',left:end-n.min}}
+  const nx=today.find(o=>o[0]>n.min);
+  if(nx)return {kind:'on',next:'Вимкнуть о '+nx[2],cdl:'До вимкнення',left:nx[0]-n.min};
+  if(tomo&&tomo.length)return {kind:'on',next:'Вимкнуть завтра о '+tomo[0][2],cdl:'До вимкнення',left:1440-n.min+tomo[0][0]};
+  return {kind:'on',cdl:tomo?'До кінця завтра':'Сьогодні',next:tomo?'Відключень не заплановано':'Більше відключень немає. Графік на завтра ще не опублікували.',left:null}}
+function arc(a0,a1,r){const p=a=>{const t=(a/1440)*2*Math.PI-Math.PI/2;return [120+r*Math.cos(t),120+r*Math.sin(t)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>720?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`}
+function ring(off,n){
+  const pt=(m,r)=>{const t=(m/1440)*2*Math.PI-Math.PI/2;return [(120+r*Math.cos(t)).toFixed(1),(120+r*Math.sin(t)).toFixed(1)]};const R=100,W=16;
+  let s=`<circle cx="120" cy="120" r="${R}" fill="none" stroke="${off?'var(--sun)':'var(--line)'}" stroke-width="${W}"/>`;
+  if(off)s+=off.map(o=>`<path d="${arc(o[0],Math.min(o[1],1439.9),R)}" fill="none" stroke="var(--off)" stroke-width="${W}"/>`).join('');
+  if(n.min>1)s+=`<path d="${arc(0,Math.min(n.min,1439.9),R)}" fill="none" stroke="var(--card)" stroke-opacity=".55" stroke-width="${W}"/>`;
+  for(let h=0;h<24;h+=6){const [x,y]=pt(h*60,74);s+=`<text x="${x}" y="${(+y+5).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--faint)">${h}</text>`}
+  s+=`<text x="120" y="129" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${n.hm}</text>`;
+  const [mx,my]=pt(n.min,R);return s+`<circle cx="${mx}" cy="${my}" r="10" fill="var(--ink)" stroke="var(--card)" stroke-width="4"/>`}
+function dayHtml(group,date,title,now){
+  const off=offOf(group,date);let body;
+  if(!off)body=`<div class="unk">Графік ще не опублікували</div>`;
+  else{
+    const segs=off.map(o=>`<div class="seg" style="left:${o[0]/14.4}%;width:${(o[1]-o[0])/14.4}%"></div>`).join('');
+    const mark=now!=null?`<div class="pastm" style="width:${now/14.4}%"></div>`:'';
+    const tag=now!=null?`<span class="nowt${now<90?' l':now>1350?' r':''}" style="left:${now/14.4}%">${hmOf(now)}</span><div class="nowl" style="left:${now/14.4}%"></div>`:'';
+    const ticks=['0','6','12','18','24'].map((t,i)=>`<i style="left:${i*25}%">${t}</i>`).join('');
+    const rows=off.length?`<div class="wins">`+off.map(o=>{let k='',c;
+      if(now!=null&&now>=o[1]){k='past';c='минуло'}else if(now!=null&&now>=o[0]){k='now';c='зараз'}else if(now!=null)c='через '+dur(o[0]-now);else c=dur(o[1]-o[0]);
+      return `<div class="win ${k}"><span class="wt">${esc(o[2])} – ${esc(o[3])}</span><span class="wc">${c}</span></div>`}).join('')+`</div>`:`<div class="free">Відключень не заплановано</div>`;
+    body=`<div class="barw" style="${now==null?'padding-top:0':''}"><div class="bar" role="img" aria-label="Графік на добу">${segs}${mark}</div>${tag}</div><div class="ticks">${ticks}</div>${rows}`}
+  return `<section class="card"><div class="ch"><h2>${title}</h2><span>${nice(date)}</span></div>${body}</section>`}
+function histHtml(group,n){
+  const ds=Object.keys(hist).filter(d=>d<n.date&&hist[d][group]).sort().reverse().slice(0,7);
+  if(!ds.length)return '';
+  return `<section class="card hist"><div class="ch"><h2>Останні дні</h2><span>група ${esc(group)}</span></div>`+ds.map(d=>{const off=hist[d][group].off||[];
+    const tot=off.reduce((a,o)=>a+Math.max(0,toMin(o.to)-toMin(o.from)),0);
+    return `<div class="win"><span><span class="wt">${short(d)}</span><br><span class="wd">${off.length?off.map(o=>esc(o.from)+'–'+esc(o.to)).join(', '):'без відключень'}</span></span><span class="wc">${tot?'без світла '+dur(tot):'світло було'}</span></div>`}).join('')+`</section>`}
+function render(){
+  const n=kyivNow(),p=cur(),st=stateOf(p,n);
+  $('clock').textContent=n.hm;
+  $('places').innerHTML=places.map(x=>{const k=stateOf(x,n).kind;return `<button class="chip" data-id="${esc(x.id)}" aria-pressed="${x.id===sel}"><span class="dot ${k==='on'?'on':k==='off'?'off':''}"></span>${esc(x.name||('Група '+x.group))}</button>`}).join('')+`<button class="chip add" id="addb" type="button">+ Адреса</button>`;
+  $('pname').textContent=p?(p.address||p.name||''):'';$('psub').textContent=p?'група '+p.group:'';
+  const hero=$('hero');hero.className='card hero'+(st.kind==='on'?' on':st.kind==='off'?' off':' none')+(hero.classList.contains('in')?' in':'');
+  $('cdl').textContent='';$('cdv').innerHTML='';$('next').textContent='';$('heroact').innerHTML='';
+  if(!p){$('state').textContent='Додайте свою адресу';$('cdl').textContent='Вкажіть групу відключень, і тут з’явиться ваш графік. Адреса й група залишаться лише на цьому пристрої.';$('heroact').innerHTML='<button class="btn pri" id="addb2" type="button">Додати адресу</button>'}
+  else if(st.kind==='stale'){$('state').textContent='Графіка на сьогодні немає';$('cdl').textContent=syncSt==='loading'?'Завантажую…':'Дані ще не оновились.'}
+  else{$('state').textContent=st.kind==='on'?'Світло є':'Світла немає';$('cdl').textContent=st.cdl||'';$('next').textContent=st.next;if(st.left!=null)$('cdv').innerHTML=durBig(st.left)}
+  $('ring').innerHTML=p?ring(offOf(p.group,n.date),n):'';
+  $('days').innerHTML=p?dayHtml(p.group,n.date,'Сьогодні',n.min)+dayHtml(p.group,addDays(n.date,1),'Завтра',null):'';
+  $('hist').innerHTML=p?histHtml(p.group,n):'';
+  $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 15 хвилин. Це неофіційна сторінка.</div>`;
+  renderSync()}
+function renderSync(){
+  const box=$('sync'),b=$('sync-btn');let t,cls=syncSt,sub='';
+  if(syncSt==='loading')t='Оновлюю дані…';
+  else if(syncSt==='err')t='Немає зв’язку. Показую збережені дані';
+  else t=Date.now()-loadedAt<60000?'Дані оновлено щойно':'Дані оновлено о '+hmAt(loadedAt);
+  if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;const p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);
+    sub='Графік змінювався о '+hmAt(data.updatedAt)+(r&&r.asOf?' · опубліковано '+r.asOf.slice(11)+', '+short(r.asOf.slice(0,10)):'');
+    if(syncSt==='ok'&&age>180){cls='old';sub='Дані давно не оновлювались, графік міг змінитися'}}
+  box.className='sync '+cls;$('sync-t').textContent=t;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити'}
+function remember(){ // зберегти побачене в історію на пристрої, лише для своїх груп
+  if(!data||!Array.isArray(data.days))return;const mine=new Set(places.map(p=>p.group));
+  for(const d of data.days){if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!d.groups)continue;
+    for(const g of mine)if(Array.isArray(d.groups[g])){hist[d.date]=hist[d.date]||{};hist[d.date][g]={off:d.groups[g].map(o=>({from:String(o.from),to:String(o.to)})),asOf:d.asOf||''}}}
+  const keys=Object.keys(hist).sort();while(keys.length>60)delete hist[keys.shift()];LS.set('svitlo-history',hist)}
+const T0=performance.now();function hideSplash(){const sp=$('splash');if(!sp||sp.dataset.h)return;sp.dataset.h='1';setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),420)},Math.max(0,600-(performance.now()-T0)))}
+setTimeout(hideSplash,6000);
+async function load(){
+  if(loading)return;loading=true;syncSt='loading';renderSync();
+  try{const r=await fetch('data/schedule.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j||!Array.isArray(j.days))throw 0;
+    data=j;loadedAt=Date.now();syncSt='ok';LS.set('svitlo-last',j);remember()}
+  catch(e){syncSt='err';if(!data)data=LS.get('svitlo-last',null)}
+  finally{loading=false;render();hideSplash()}}
+function openForm(p){editId=p?p.id:null;$('fh').textContent=p?'Змінити адресу':'Моя адреса';$('fn').value=p?p.name||'':'';$('fa').value=p?p.address||'':'';$('fg').value=p?p.group:'';$('ferr').textContent='';$('fdel').hidden=!p;
+  try{$('dlg').showModal()}catch(x){$('dlg').setAttribute('open','')}}
+$('fg').insertAdjacentHTML('beforeend',GROUPS.map(g=>`<option value="${g}">Група ${g}</option>`).join(''));
+function savePlaces(){LS.set('svitlo-places',places);LS.set('svitlo-sel',sel)}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-id]');if(c){sel=c.dataset.id;savePlaces();render();return}
+  const a=e.target.closest('#editp');if(a){e.preventDefault();openForm(cur());return}
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='addb'||t.id==='addb2')openForm(null);
+  else if(t.id==='fcancel')$('dlg').close();
+  else if(t.id==='fdel'){places=places.filter(p=>p.id!==editId);sel=places[0]?.id||'';savePlaces();$('dlg').close();render()}
+  else if(t.id==='sync-btn')load();
+  else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
+  else if(t.id==='wipe'){if(t.dataset.sure){for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg'])try{localStorage.removeItem(k)}catch(x){}
+      places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
+    else{t.dataset.sure='1';t.textContent='Так, стерти все'}}
+});
+$('sf').addEventListener('change',()=>{const f=$('sf');cfg={th:f.th.value||'auto',ac:f.ac.value||DEF.ac,cm:$('cm').checked};LS.set('svitlo-cfg',cfg);applyCfg();render()});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const group=$('fg').value,name=$('fn').value.trim(),address=$('fa').value.trim();
+  if(!GROUPS.includes(group)){$('ferr').textContent='Оберіть групу відключень.';return}
+  if(editId){const p=places.find(x=>x.id===editId);Object.assign(p,{name:name||'Група '+group,address,group})}
+  else{const id='p'+Date.now().toString(36);places.push({id,name:name||(places.length?'Адреса '+(places.length+1):'Дім'),address,group});sel=id}
+  savePlaces();remember();$('dlg').close();render()});
+let tm=null;function tick(){clearTimeout(tm);if(document.hidden)return;render();tm=setTimeout(tick,60000-Date.now()%60000+300)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(Date.now()-loadedAt>60000)load()}});
+data=LS.get('svitlo-last',null);tick();load();
+if(!places.length)setTimeout(()=>{if(!places.length)openForm(null)},700);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
