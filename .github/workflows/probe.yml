@@ -6,14 +6,32 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Probe
+        shell: python3 {0}
         run: |
-          set +e
-          echo "== CORS menus"; curl -s -m 20 -D - -o /dev/null -H 'Origin: https://rovibescode.github.io' 'https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic' | grep -i -E '^(HTTP|access-control)'
-          curl -s -m 20 https://poweron.loe.lviv.ua/ -o home.html; echo "== home size $(wc -c < home.html)"
-          grep -oE '(src|href)="[^"]+\.(js|json)[^"]*"' home.html | head -40
-          for s in $(grep -oE 'src="[^"]+\.js[^"]*"' home.html | sed -E 's/src="([^"]+)"/\1/'); do
-            case "$s" in http*) u="$s";; /*) u="https://poweron.loe.lviv.ua$s";; *) u="https://poweron.loe.lviv.ua/$s";; esac
-            curl -s -m 20 "$u" -o b.js; echo "== $u $(wc -c < b.js)"
-            grep -oE '"[^"]{0,40}(api|pw_|street|city|cities|building|house|otg|search|account)[^"]{0,80}"' b.js | sort -u | head -80
-            grep -oE 'https?://[a-z0-9.-]+\.[a-z]{2,}[^"'"'"' ]{0,80}' b.js | sort -u | head -40
-          done
+          import json, urllib.request
+          B = "https://power-api.loe.lviv.ua/api"
+          def get(path, origin=False):
+              h = {"Accept": "application/json"}
+              if origin: h["Origin"] = "https://rovibescode.github.io"
+              with urllib.request.urlopen(urllib.request.Request(B + path, headers=h), timeout=30) as r:
+                  hdr = {k: v for k, v in r.headers.items() if k.lower().startswith("access-control") or k.lower() == "content-type"}
+                  d = json.load(r)
+              return (d if isinstance(d, list) else d.get("hydra:member", d)), hdr
+          otgs, hdr = get("/pw_otgs?pagination=false", True)
+          print("CORS/headers:", hdr); print("otgs:", len(otgs), "keys:", sorted(otgs[0].keys()))
+          lv = [o for o in otgs if "Львівськ" in str(o.get("name"))][0]
+          cities, _ = get(f"/pw_cities?pagination=false&otg.id={lv['id']}")
+          print("cities in", lv["name"], len(cities), "keys:", sorted(cities[0].keys()))
+          city = [c for c in cities if c.get("name") == "Львів"][0]
+          streets, _ = get(f"/pw_streets?pagination=false&city.id={city['id']}")
+          print("streets in Lviv:", len(streets), "keys:", sorted(streets[0].keys()))
+          st = streets[len(streets)//2]
+          acc, _ = get(f"/pw_accounts?pagination=false&city.id={city['id']}&street.id={st['id']}")
+          print("accounts on one street:", len(acc))
+          if acc:
+              a = acc[0]; print("account keys:", sorted(a.keys()))
+              for k, v in a.items():
+                  if any(w in k.lower() for w in ("gpv", "cherg", "group", "queue", "gav", "achr")): print("  ", k, "=", v)
+              print("distinct buildingName count:", len({x.get("buildingName") for x in acc}))
+          tot = sum(1 for _ in otgs)
+          print("otg total", tot)
