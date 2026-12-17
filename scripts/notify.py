@@ -1,8 +1,8 @@
 """Сповіщення на телефон після перевірки графіка.
 
 Запускається з GitHub Actions: python scripts/notify.py СТАРИЙ.json НОВИЙ.json
-Код підписки (PUSH_SUBSCRIPTION) і приватний ключ (VAPID_PRIVATE_KEY) беруться
-лише з секретів репозиторію. Журнали Actions публічні, тому скрипт нічого не друкує.
+Код підписки з ключем (секрет PUSH_SUBSCRIPTION, його створює сторінка в налаштуваннях)
+береться лише із секретів репозиторію. Журнали Actions публічні, тому скрипт нічого не друкує.
 """
 import json
 import os
@@ -92,12 +92,12 @@ def messages(groups, old, new, now):
 
 
 def main():
-    raw, key = os.environ.get("PUSH_SUBSCRIPTION", ""), os.environ.get("VAPID_PRIVATE_KEY", "")
-    if not raw.strip() or not key.strip() or len(sys.argv) < 3:
+    raw = os.environ.get("PUSH_SUBSCRIPTION", "")
+    if not raw.strip() or len(sys.argv) < 3:
         return
     try:
         code = json.loads(raw)
-        groups, sub = [str(g) for g in code.get("groups", [])], code["sub"]
+        groups, sub, key = [str(g) for g in code.get("groups", [])], code["sub"], str(code["key"])
     except Exception:
         return
     msgs = messages(groups, load(sys.argv[1]), load(sys.argv[2]), datetime.now(TZ))

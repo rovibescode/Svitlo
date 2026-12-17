@@ -28,10 +28,9 @@ jobs:
       - name: Сповіщення на телефон
         env:
           PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           # Журнали Actions публічні: тут нічого не друкуємо.
-          if [ -z "$PUSH_SUBSCRIPTION" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then exit 0; fi
+          if [ -z "$PUSH_SUBSCRIPTION" ]; then exit 0; fi
           pip install -q "pywebpush>=2,<3" >/dev/null 2>&1 || true
           python scripts/notify.py "$RUNNER_TEMP/old.json" data/schedule.json >/dev/null 2>&1 || true
       - name: Зберегти, якщо змінився

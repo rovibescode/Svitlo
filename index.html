@@ -218,12 +218,12 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     <label class="tg">Сповіщення на телефон <input type="checkbox" id="nt" role="switch"></label>
     <p class="note" id="nnote" style="font-size:12.5px">Про новий чи змінений графік вашої групи і за пів години до відключення. Працює лише для власника цієї копії сайту на GitHub. Сповіщення надсилає GitHub, тож вони можуть запізнюватися на 15–30 хвилин, а іноді й більше.</p>
     <div id="nbox" hidden>
-      <p class="note" style="font-size:12.5px;margin-top:8px">Скопіюйте цей код і додайте його в репозиторій на GitHub: Settings → Secrets and variables → Actions → New repository secret, назва <b>PUSH_SUBSCRIPTION</b>. Коли зміните адреси чи групи, скопіюйте код заново.</p>
+      <p class="note" style="font-size:12.5px;margin-top:8px">Скопіюйте цей код і додайте його в репозиторій на GitHub: Settings → Secrets and variables → Actions → New repository secret, назва <b>PUSH_SUBSCRIPTION</b>. Код схожий на пароль: не показуйте його іншим. Коли зміните адреси чи групи, скопіюйте його заново.</p>
       <textarea id="ncode" readonly rows="3" style="width:100%;margin-top:8px;font:12px/1.35 ui-monospace,monospace;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none"></textarea>
       <div class="acts" style="margin-top:8px"><button class="btn wide" type="button" id="ncopy">Скопіювати код</button><button class="btn wide" type="button" id="ntest">Перевірити сповіщення</button></div>
     </div>
     <div class="lbl">Мої дані</div>
-    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані. Якщо увімкнете сповіщення, номери груп і адреса для сповіщень від браузера будуть у коді, який ви самі додасте на GitHub.</p>
+    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані. Якщо увімкнете сповіщення, номери груп, адреса для сповіщень від браузера і ключ для них будуть у коді, який ви самі додасте на GitHub як секрет.</p>
     <div class="acts"><button class="btn danger wide" type="button" id="wipe">Стерти все з цього пристрою</button><button class="btn pri wide" type="submit">Готово</button></div>
   </form>
 </dialog>
@@ -231,7 +231,6 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
 {
 const GROUPS=[];for(let a=1;a<=6;a++)for(let b=1;b<=2;b++)GROUPS.push(a+'.'+b);
 const $=id=>document.getElementById(id);
-const VAPID='BIyIHP0jBE1PLhGoaeGXUlAXjm-SbRRfM8ozO_oTgpwvEOFWNlxft6H6SWkDkZQFoLw9GVRzx3indMytwVUoUwI';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const DEF={th:'auto',ac:'#f5b301',cm:false};let cfg={...DEF,...LS.get('svitlo-cfg',{})};
 let places=LS.get('svitlo-places',[]).filter(p=>p&&p.id&&GROUPS.includes(p.group));
@@ -370,20 +369,25 @@ document.addEventListener('click',e=>{
       places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
     else{t.dataset.sure='1';t.textContent='Так, стерти все'}}
 });
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function vapid(){let v=LS.get('svitlo-vapid',null);if(v&&v.pub&&v.d)return v;
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  v={pub:b64(await crypto.subtle.exportKey('raw',k.publicKey)),d:(await crypto.subtle.exportKey('jwk',k.privateKey)).d};LS.set('svitlo-vapid',v);return v}
 const u8=b=>{b=b.replace(/-/g,'+').replace(/_/g,'/');const r=atob(b+'='.repeat((4-b.length%4)%4));return Uint8Array.from(r,c=>c.charCodeAt(0))};
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function pushReg(){return navigator.serviceWorker.ready}
 function pushNote(t){$('nnote').textContent=t}
-async function showCode(s){const gs=[...new Set(places.map(p=>p.group))];
-  $('ncode').value=JSON.stringify({groups:gs,sub:s.toJSON()});$('nbox').hidden=false}
+async function showCode(s){const gs=[...new Set(places.map(p=>p.group))],v=LS.get('svitlo-vapid',{});
+  $('ncode').value=JSON.stringify({groups:gs,sub:s.toJSON(),key:v.d});$('nbox').hidden=false}
 async function pushInit(){const t=$('nt');if(!pushOk()){t.disabled=true;pushNote('Цей браузер не вміє показувати сповіщення від сайтів.');return}
   try{const s=await(await pushReg()).pushManager.getSubscription();t.checked=!!s&&Notification.permission==='granted';if(t.checked)showCode(s);else $('nbox').hidden=true}catch(e){}}
 async function pushOn(){const t=$('nt');
   if(!places.length){t.checked=false;pushNote('Спершу додайте адресу з групою.');return}
   const perm=await Notification.requestPermission();
   if(perm!=='granted'){t.checked=false;pushNote('Сповіщення заборонені. Дозвольте їх для цього сайту в налаштуваннях браузера й увімкніть ще раз.');return}
-  try{const reg=await pushReg();let s=await reg.pushManager.getSubscription();
-    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});showCode(s)}
+  try{const reg=await pushReg(),v=await vapid();let s=await reg.pushManager.getSubscription();
+    if(s&&b64(s.options?.applicationServerKey||new ArrayBuffer(0))!==v.pub){await s.unsubscribe();s=null}
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(v.pub)});showCode(s)}
   catch(e){t.checked=false;pushNote('Не вдалося увімкнути сповіщення. Спробуйте ще раз або встановіть сайт як додаток.')}}
 async function pushOff(){try{const s=await(await pushReg()).pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}
   $('nbox').hidden=true;$('ncode').value=''}
