@@ -164,7 +164,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     <div class="tr"><div class="clock" id="clock"></div><button class="icb" id="setb" type="button" aria-label="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
   </div>
   <nav class="places" id="places" aria-label="Мої адреси"></nav>
-  <div class="sync" id="sync" role="status"><span class="sd"></span><div class="st"><b id="sync-t">Оновлюю дані…</b><small id="sync-s"></small></div><button class="btn icb2" id="sync-btn" type="button" disabled aria-label="Оновити"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="sync-bl">Оновити</span></button></div>
+  <div class="sync" id="sync" role="status"><span class="sd"></span><div class="st"><b id="sync-t">Оновлюю дані…</b><small id="sync-s"></small></div><button class="btn icb2" id="sync-btn" type="button" disabled aria-label="Завантажити останній графік" title="Завантажити останній графік"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="sync-bl">Оновити</span></button></div>
 
   <section class="card hero none" id="hero" aria-live="polite">
     <div>
@@ -321,7 +321,7 @@ function render(){
   $('ring').innerHTML=p?ring(offOf(p.group,n.date),n):'';
   $('days').innerHTML=p?dayHtml(p.group,n.date,'Сьогодні',n.min)+dayHtml(p.group,addDays(n.date,1),'Завтра',null):'';
   $('hist').innerHTML=p?histHtml(p.group,n):'';
-  $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 15 хвилин. Це неофіційна сторінка.</div>`;
+  $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 15 хвилин. Кнопка оновлення завантажує останню перевірену копію: сайт обленерго не дозволяє іншим сторінкам звертатися до нього напряму. Це неофіційна сторінка.</div>`;
   renderSync()}
 function renderSync(){
   const box=$('sync'),b=$('sync-btn'),p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);let cls=syncSt;
@@ -332,7 +332,7 @@ function renderSync(){
   else{sub=Date.now()-loadedAt<60000?'оновлено щойно':'оновлено '+at(hmAt(loadedAt));
     if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;
       if(age>180){cls='old';sub='давно не оновлювався, міг змінитися'}else sub+=' · змінився '+at(hmAt(data.updatedAt))}}
-  box.className='sync '+cls;$('sync-t').textContent=pub;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити';b.setAttribute('aria-label',syncSt==='err'?'Ще раз':'Оновити')}
+  box.className='sync '+cls;$('sync-t').textContent=pub;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити';b.setAttribute('aria-label',syncSt==='err'?'Спробувати ще раз':'Завантажити останній графік')}
 function remember(){ // зберегти побачене в історію на пристрої, лише для своїх груп
   if(!data||!Array.isArray(data.days))return;const mine=new Set(places.map(p=>p.group));
   for(const d of data.days){if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!d.groups)continue;
