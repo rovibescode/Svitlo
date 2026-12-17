@@ -52,11 +52,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manip
 .cdv small{font-size:.5em;font-weight:700;margin:0 .3em 0 .1em;color:var(--soft)}
 .next{font-weight:600;font-size:16px;margin-top:6px}
 @media(max-width:360px){.mid{grid-template-columns:minmax(0,1fr)}.ringw{width:180px;justify-self:center}}
-.sync{display:flex;align-items:center;gap:10px;padding:2px 4px 14px}
+.sync{display:flex;align-items:center;gap:10px;padding:0 4px 12px;margin-top:-4px}
 .sync .sd{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
 .sync.ok .sd{background:var(--ok)}.sync.err .sd{background:var(--bad)}.sync.old .sd{background:var(--warn)}
-.sync .st{flex:1;display:grid;line-height:1.35}
-.sync .st b{font-size:14px;font-weight:600}.sync .st small{color:var(--soft);font-size:12.5px}
+.sync .st{flex:1;display:flex;flex-wrap:wrap;column-gap:6px;align-items:baseline;line-height:1.35}
+.sync .st b{font-size:13.5px;font-weight:600}.sync .st small{color:var(--soft);font-size:12.5px}.sync.old .st small,.sync.err .st small{color:var(--warn)}
+.sync .icb2{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:50%;flex:none}.sync .icb2 span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .btn{min-height:44px;border-radius:12px;border:0;background:var(--card);padding:8px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);transition:transform .12s}
 .btn:active:not([disabled]){transform:scale(.96)}
 .btn svg{width:16px;height:16px}
@@ -157,6 +158,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     <div class="tr"><div class="clock" id="clock"></div><button class="icb" id="setb" type="button" aria-label="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
   </div>
   <nav class="places" id="places" aria-label="Мої адреси"></nav>
+  <div class="sync" id="sync" role="status"><span class="sd"></span><div class="st"><b id="sync-t">Оновлюю дані…</b><small id="sync-s"></small></div><button class="btn icb2" id="sync-btn" type="button" disabled aria-label="Оновити"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="sync-bl">Оновити</span></button></div>
 
   <section class="card hero none" id="hero" aria-live="polite">
     <div>
@@ -169,8 +171,6 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     </div>
     <div class="row" id="heroact"></div>
   </section>
-
-  <div class="sync" id="sync" role="status"><span class="sd"></span><div class="st"><b id="sync-t">Оновлюю дані…</b><small id="sync-s"></small></div><button class="btn" id="sync-btn" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span id="sync-bl">Оновити</span></button></div>
 
   <div id="days"></div>
   <div id="hist"></div>
@@ -300,14 +300,15 @@ function render(){
   $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 15 хвилин. Це неофіційна сторінка.</div>`;
   renderSync()}
 function renderSync(){
-  const box=$('sync'),b=$('sync-btn');let t,cls=syncSt,sub='';
-  if(syncSt==='loading')t='Оновлюю дані…';
-  else if(syncSt==='err')t='Немає зв’язку. Показую збережені дані';
-  else t=Date.now()-loadedAt<60000?'Дані оновлено щойно':'Дані оновлено '+at(hmAt(loadedAt));
-  if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;const p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);
-    sub='Графік змінювався '+at(hmAt(data.updatedAt))+(r&&r.asOf?' · опубліковано '+r.asOf.slice(11)+', '+short(r.asOf.slice(0,10)):'');
-    if(syncSt==='ok'&&age>180){cls='old';sub='Дані давно не оновлювались, графік міг змінитися'}}
-  box.className='sync '+cls;$('sync-t').textContent=t;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити'}
+  const box=$('sync'),b=$('sync-btn'),p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);let cls=syncSt;
+  const pub=r&&r.asOf?'Графік від '+r.asOf.slice(11)+', '+short(r.asOf.slice(0,10)):'Графік Львівобленерго';
+  let sub;
+  if(syncSt==='loading')sub='оновлюю…';
+  else if(syncSt==='err')sub='немає зв’язку, показую збережене';
+  else{sub=Date.now()-loadedAt<60000?'оновлено щойно':'оновлено '+at(hmAt(loadedAt));
+    if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;
+      if(age>180){cls='old';sub='давно не оновлювався, міг змінитися'}else sub+=' · змінився '+at(hmAt(data.updatedAt))}}
+  box.className='sync '+cls;$('sync-t').textContent=pub;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити';b.setAttribute('aria-label',syncSt==='err'?'Ще раз':'Оновити')}
 function remember(){ // зберегти побачене в історію на пристрої, лише для своїх груп
   if(!data||!Array.isArray(data.days))return;const mine=new Set(places.map(p=>p.group));
   for(const d of data.days){if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!d.groups)continue;
