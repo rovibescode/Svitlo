@@ -432,7 +432,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();
   else{const id='p'+Date.now().toString(36);places.push({id,name:name||(places.length?'Адреса '+(places.length+1):'Дім'),address,group});sel=id}
   savePlaces();remember();$('dlg').close();render()});
 let tm=null;function tick(){clearTimeout(tm);if(document.hidden)return;render();tm=setTimeout(tick,60000-Date.now()%60000+300)}
-setInterval(()=>{if(!document.hidden)load()},5*60000);
+setInterval(()=>{if(!document.hidden)load()},30*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(Date.now()-loadedAt>60000)load()}});
 data=LS.get('svitlo-last',null);tick();load();
 if(!places.length)setTimeout(()=>{if(!places.length)openForm(null)},700);
