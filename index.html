@@ -222,6 +222,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
       <textarea id="ncode" readonly rows="3" style="width:100%;margin-top:8px;font:12px/1.35 ui-monospace,monospace;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none"></textarea>
       <div class="acts" style="margin-top:8px"><button class="btn wide" type="button" id="ncopy">Скопіювати код</button><button class="btn wide" type="button" id="ntest">Перевірити сповіщення</button></div>
     </div>
+    <button class="btn wide" type="button" id="histb2" style="margin-top:12px">Історія відключень</button>
     <div class="lbl">Мої дані</div>
     <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані. Якщо увімкнете сповіщення, сервіс сповіщень зберігатиме номери ваших груп і технічну адресу браузера для сповіщень, без адрес та імен. Вимкнете сповіщення, і цей запис буде видалено.</p>
     <div class="acts"><button class="btn danger wide" type="button" id="wipe">Стерти все з цього пристрою</button><button class="btn pri wide" type="submit">Готово</button></div>
@@ -305,13 +306,14 @@ function pastDays(group,today){const m={};
   if(data&&Array.isArray(data.days))for(const d of data.days)if(d&&d.date<today&&d.groups&&Array.isArray(d.groups[group]))m[d.date]=d.groups[group];
   return Object.keys(m).sort().reverse().map(d=>({date:d,off:m[d].map(o=>[toMin(o.from),toMin(o.to),String(o.from),String(o.to)]).filter(o=>o[1]>o[0]).sort((a,b)=>a[0]-b[0])}))}
 function histHtml(group,n){
-  const ds=pastDays(group,n.date);if(!ds.length)return '';
-  const w=ds.slice(0,7),avg=w.reduce((a,d)=>a+d.off.reduce((x,o)=>x+o[1]-o[0],0),0)/w.length;
-  return `<button class="hbtn" id="histb" type="button"><span class="hic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><span class="ht"><b>Історія відключень</b><small>${ds.length} ${plural(ds.length,'день','дні','днів')} · у середньому ${hrs(avg)} без світла</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}
+  const ds=pastDays(group,n.date);
+  const w=ds.slice(0,7),avg=w.length?w.reduce((a,d)=>a+d.off.reduce((x,o)=>x+o[1]-o[0],0),0)/w.length:0;
+  return `<button class="hbtn" id="histb" type="button"><span class="hic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><span class="ht"><b>Історія відключень</b><small>${ds.length?`${ds.length} ${plural(ds.length,'день','дні','днів')} · у середньому ${hrs(avg)} без світла`:'поки порожньо, минулі дні з’являться тут'}</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}
 function plural(n,a,b,c){const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:m10>=2&&m10<=4&&(m100<12||m100>14)?b:c}
 function openHist(){const p=cur();if(!p)return;const n=kyivNow(),ds=pastDays(p.group,n.date);
   $('hsub').textContent='група '+p.group;
-  $('hlist').innerHTML=ds.map(d=>{const t=d.off.reduce((a,o)=>a+o[1]-o[0],0);
+  $('hlist').innerHTML=ds.length?'':'<p class="note">Поки порожньо. Щодня сюди додаватиметься вчорашній графік вашої групи: скільки годин і коли не було світла.</p>';
+  if(ds.length)$('hlist').innerHTML=ds.map(d=>{const t=d.off.reduce((a,o)=>a+o[1]-o[0],0);
     return `<div class="hday"><div class="hh"><b>${nice(d.date)}</b><span>${t?hrs(t)+' без світла':'світло було весь день'}</span></div><div class="mbar">${d.off.map(o=>`<div class="seg" style="left:${o[0]/14.4}%;width:${(o[1]-o[0])/14.4}%"></div>`).join('')}</div><div class="hw">${d.off.length?d.off.map(o=>esc(o[2])+'–'+esc(o[3])).join(', '):'без відключень'}</div></div>`}).join('');
   try{$('hd').showModal()}catch(x){$('hd').setAttribute('open','')}}
 function render(){
@@ -374,6 +376,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='fcancel')$('dlg').close();
   else if(t.id==='fdel'){places=places.filter(p=>p.id!==editId);sel=places[0]?.id||'';savePlaces();$('dlg').close();render()}
   else if(t.id==='histb')openHist();
+  else if(t.id==='histb2'){$('setd').close();openHist()}
   else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;pushInit();try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
   else if(t.id==='wipe'){if(t.dataset.sure){pushOff();for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg','svitlo-vapid','svitlo-push-on','svitlo-push-synced','svitlo-push-key'])try{localStorage.removeItem(k)}catch(x){}
       places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
