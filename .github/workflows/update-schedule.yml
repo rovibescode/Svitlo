@@ -21,8 +21,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Запам'ятати попередній графік
+        run: cp data/schedule.json "$RUNNER_TEMP/old.json" || echo '{}' > "$RUNNER_TEMP/old.json"
       - name: Забрати графік Львівобленерго
         run: python scripts/fetch_loe.py
+      - name: Сповіщення на телефон
+        env:
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          # Журнали Actions публічні: тут нічого не друкуємо.
+          if [ -z "$PUSH_SUBSCRIPTION" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then exit 0; fi
+          pip install -q "pywebpush>=2,<3" >/dev/null 2>&1 || true
+          python scripts/notify.py "$RUNNER_TEMP/old.json" data/schedule.json >/dev/null 2>&1 || true
       - name: Зберегти, якщо змінився
         run: |
           if git diff --quiet -- data/schedule.json; then echo "без змін"; exit 0; fi
