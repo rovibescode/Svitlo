@@ -52,6 +52,14 @@ jobs:
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.txt" | head -1)
           if [ -z "$url" ]; then echo "Не знайшов адресу сервісу. Перевірте, чи вибрано піддомен workers.dev у Cloudflare."; exit 1; fi
           echo "URL=$url" >> "$GITHUB_ENV"
+      - name: Перевірити, що сервіс відповідає
+        if: steps.keys.outputs.ok == '1'
+        run: |
+          sleep 5
+          echo "головна: $(curl -s -o /dev/null -w '%{http_code}' "$URL/")"
+          echo "ключ: $(curl -s -o /dev/null -w '%{http_code}' "$URL/vapid")"
+          echo "дозвіл для сайту: $(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://rovibescode.github.io' "$URL/subscribe")"
+          echo "чужий сайт: $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://example.com' -d '{}' "$URL/subscribe")"
       - name: Повідомити сайту адресу сервісу
         if: steps.keys.outputs.ok == '1'
         run: |
