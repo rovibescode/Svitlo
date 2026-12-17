@@ -199,7 +199,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
     <label class="tg">Компактний режим <input type="checkbox" id="cm" role="switch"></label>
     <p class="note">Лише одна адреса й головне, великими цифрами.</p>
     <div class="lbl">Мої дані</div>
-    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік, однаковий для всіх. Як і будь-який сайт, GitHub, де він розміщений, бачить звичайні відвідування, але не ваші дані.</p>
+    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані.</p>
     <div class="acts"><button class="btn danger wide" type="button" id="wipe">Стерти все з цього пристрою</button><button class="btn pri wide" type="submit">Готово</button></div>
   </form>
 </dialog>
@@ -345,5 +345,6 @@ if(!places.length)setTimeout(()=>{if(!places.length)openForm(null)},700);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
+<script src="snow.js" defer></script>
 </body>
 </html>
