@@ -125,7 +125,7 @@ form .btn.danger{background:color-mix(in srgb,var(--bad) 11%,var(--card));color:
 .tg input{appearance:none;-webkit-appearance:none;width:52px;height:32px;min-height:0;padding:0;border:0;border-radius:16px;background:var(--line);position:relative;flex:none;transition:background-color .2s}
 .tg input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .tg input:checked{background:var(--ink)}.tg input:checked::after{transform:translateX(20px)}
-:root[data-compact] #places,:root[data-compact] #days,:root[data-compact] #hist,:root[data-compact] #meta,:root[data-compact] .ringw{display:none}
+:root[data-compact] #places,:root[data-compact] #days,:root[data-compact] #meta,:root[data-compact] .ringw{display:none}
 :root[data-compact] .mid{grid-template-columns:minmax(0,1fr)}
 :root[data-compact] .cdv{font-size:clamp(56px,18vw,88px)}
 .in{animation:in .26s cubic-bezier(.2,.7,.3,1) both}
@@ -439,7 +439,11 @@ setInterval(()=>{if(!document.hidden)load()},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(Date.now()-loadedAt>60000)load()}});
 data=LS.get('svitlo-last',null);tick();load();
 if(!places.length)setTimeout(()=>{if(!places.length)openForm(null)},700);
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){
+  // Коли на сайті з'являється нова версія, встановлений додаток сам перезавантажується один раз.
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{}))}
 }
 </script>
 <script src="snow.js" defer></script>
