@@ -50,6 +50,15 @@ async function handle(req, env) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method === 'GET' && url.pathname === '/vapid') return json({ key: (await getVapid(env.KV)).pub });
   if (req.method === 'GET' && url.pathname === '/') return json({ ok: true });
+  if (req.method === 'GET' && url.pathname === '/schedule') {
+    let st = await env.KV.get('state', 'json');
+    if (!st || !st.full) { await run(env); st = await env.KV.get('state', 'json'); } // одразу після першого розгортання
+    if (!st || !st.full) return json({ error: 'not ready' }, 503);
+    const r = json({ source: 'Львівобленерго, api.loe.lviv.ua', updatedAt: st.updatedAt || null, via: st.via || '', live: true,
+      days: Object.keys(st.full).sort().map(d => st.full[d]) });
+    r.headers.set('Cache-Control', 'public, max-age=60');
+    return r;
+  }
   if (req.method !== 'POST' || !['/subscribe', '/unsubscribe'].includes(url.pathname)) return json({ error: 'not found' }, 404);
   if (req.headers.get('Origin') !== ORIGIN) return json({ error: 'forbidden' }, 403);
   if (limited(req.headers.get('CF-Connecting-IP') || '?')) return json({ error: 'too many requests' }, 429);
@@ -88,6 +97,7 @@ export function parseItem(raw) {
   return Object.keys(day.groups).length ? day : null;
 }
 
+let via = '';
 async function fetchSchedule() {
   try {
     const r = await fetch(LOE + '&_=' + Date.now(), { headers: { Accept: 'application/ld+json, application/json', 'Cache-Control': 'no-cache' } });
@@ -97,9 +107,10 @@ async function fetchSchedule() {
         const day = parseItem(item.rawHtml || item.rawMobileHtml || '');
         if (day && (!days[day.date] || day.asOf >= days[day.date].asOf)) days[day.date] = day;
       }
-      if (Object.keys(days).length) return days;
+      if (Object.keys(days).length) { via = 'loe'; return days; }
     }
   } catch (e) { /* спробуємо копію з GitHub */ }
+  via = 'github';
   const r = await fetch(FALLBACK, { headers: { 'Cache-Control': 'no-cache' } });
   if (!r.ok) return null;
   const days = {};
@@ -186,7 +197,13 @@ async function run(env) {
       }
     }
     const keep = Object.fromEntries(Object.entries({ ...(prev || {}), ...flat }).filter(([d]) => d >= now.date).sort());
-    if (JSON.stringify(keep) !== JSON.stringify(prev)) await env.KV.put('state', JSON.stringify({ days: keep }));
+    // Повний графік за останні 14 днів для сайту (GET /schedule).
+    const full = { ...((state && state.full) || {}) };
+    for (const [d, day] of Object.entries(fresh)) full[d] = { date: d, asOf: day.asOf || '', groups: day.groups };
+    const fullKept = Object.fromEntries(Object.keys(full).sort().slice(-14).map(d => [d, full[d]]));
+    const changed = JSON.stringify(keep) !== JSON.stringify(prev) || JSON.stringify(fullKept) !== JSON.stringify(state && state.full);
+    if (changed || (state && state.via !== via))
+      await env.KV.put('state', JSON.stringify({ days: keep, full: fullKept, via, updatedAt: changed ? new Date().toISOString() : state.updatedAt }));
   }
   const rest = jobs.length ? await deliver(env, jobs) : [];
   if (rest.length || pending.length) await env.KV.put('pending', JSON.stringify(rest));

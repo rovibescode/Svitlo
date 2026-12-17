@@ -327,7 +327,7 @@ function render(){
   $('ring').innerHTML=p?ring(offOf(p.group,n.date),n):'';
   $('days').innerHTML=p?dayHtml(p.group,n.date,'Сьогодні',n.min)+dayHtml(p.group,addDays(n.date,1),'Завтра',null):'';
   $('hist').innerHTML=p?histHtml(p.group,n):'';
-  $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 15 хвилин. Це неофіційна сторінка.</div>`;
+  $('meta').innerHTML=(p?`<div>Увімкнення може затягнутися до години, так попереджає оператор. <a href="#" id="editp">Змінити адресу</a></div>`:'')+`<div>Джерело: офіційний графік <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">Львівобленерго</a>, перевіряється кожні 5 хвилин. Це неофіційна сторінка.</div>`;
   renderSync()}
 function renderSync(){
   const box=$('sync'),p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);let cls=syncSt;
@@ -337,7 +337,7 @@ function renderSync(){
   else if(syncSt==='err')sub='немає зв’язку, показую збережене';
   else{sub=Date.now()-loadedAt<60000?'оновлено щойно':'оновлено '+at(hmAt(loadedAt));
     if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;
-      if(age>180){cls='old';sub='давно не оновлювався, міг змінитися'}else sub+=' · змінився '+at(hmAt(data.updatedAt))}}
+      if(age>180&&!data.live){cls='old';sub='давно не оновлювався, міг змінитися'}else sub+=' · змінився '+at(hmAt(data.updatedAt))}}
   box.className='sync '+cls;$('sync-t').textContent=pub;$('sync-s').textContent=sub}
 function remember(){ // зберегти побачене в історію на пристрої, лише для своїх груп
   if(!data||!Array.isArray(data.days))return;const mine=new Set(places.map(p=>p.group));
@@ -346,9 +346,19 @@ function remember(){ // зберегти побачене в історію на
   const keys=Object.keys(hist).sort();while(keys.length>60)delete hist[keys.shift()];LS.set('svitlo-history',hist)}
 const T0=performance.now();function hideSplash(){const sp=$('splash');if(!sp||sp.dataset.h)return;sp.dataset.h='1';setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),420)},Math.max(0,600-(performance.now()-T0)))}
 setTimeout(hideSplash,6000);
+var pushP;
+function getPushUrl(){return pushP||(pushP=fetch('data/push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(j.url||'')){PUSH_URL=j.url;setTimeout(pushSync,0)}return PUSH_URL}).catch(()=>''))}
 async function load(){
   if(loading)return;loading=true;syncSt='loading';renderSync();
-  try{const r=await fetch('data/schedule.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j||!Array.isArray(j.days))throw 0;
+  try{const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>j&&Array.isArray(j.days)?j:null).catch(()=>null);
+    const base=await getPushUrl();
+    // Свіжий графік від сервісу сповіщень (перевіряє кожні 5 хвилин), копія з GitHub — для історії й на випадок збою.
+    const [live,gh]=await Promise.all([base?get(base+'/schedule'):null,get('data/schedule.json?t='+Date.now())]);
+    if(!live&&!gh)throw 0;
+    const by={};for(const d of (gh?gh.days:[]))if(d&&d.date)by[d.date]=d;
+    for(const d of (live?live.days:[]))if(d&&d.date&&(!by[d.date]||(d.asOf||'')>=(by[d.date].asOf||'')))by[d.date]=d;
+    const ups=[live&&live.updatedAt,gh&&gh.updatedAt].filter(Boolean).sort();
+    const j={source:(live||gh).source,updatedAt:ups[ups.length-1]||null,live:!!live,days:Object.keys(by).sort().map(k=>by[k])};
     data=j;loadedAt=Date.now();syncSt='ok';LS.set('svitlo-last',j);remember()}
   catch(e){syncSt='err';if(!data)data=LS.get('svitlo-last',null)}
   finally{loading=false;render();hideSplash()}}
@@ -410,7 +420,7 @@ async function pushOn(){const t=$('nt');
 async function pushOff(){LS.set('svitlo-push-on',false);LS.set('svitlo-push-synced','');
   try{const s=await(await pushReg()).pushManager.getSubscription();if(s){if(PUSH_URL)try{await post('/unsubscribe',{endpoint:s.endpoint})}catch(e){}await s.unsubscribe()}}catch(e){}
   $('nbox').hidden=true;$('ncode').value=''}
-fetch('data/push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(j.url||'')){PUSH_URL=j.url;pushSync()}}).catch(()=>{});
+getPushUrl();
 $('nt').addEventListener('change',e=>{e.stopPropagation();if(e.target.checked)pushOn();else pushOff()});
 $('ncopy').addEventListener('click',async()=>{const b=$('ncopy');try{await navigator.clipboard.writeText($('ncode').value)}catch(e){$('ncode').select();document.execCommand('copy')}b.textContent='Скопійовано';setTimeout(()=>b.textContent='Скопіювати код',2000)});
 $('ntest').addEventListener('click',async()=>{try{(await pushReg()).showNotification('Є світло',{body:'Так виглядатимуть сповіщення.',icon:'icons/icon-192.png',tag:'test'})}catch(e){pushNote('Не вдалося показати сповіщення.')}});

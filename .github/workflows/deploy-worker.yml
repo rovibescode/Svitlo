@@ -60,6 +60,7 @@ jobs:
           echo "ключ: $(curl -s -o /dev/null -w '%{http_code}' "$URL/vapid")"
           echo "дозвіл для сайту: $(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://rovibescode.github.io' "$URL/subscribe")"
           echo "чужий сайт: $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://example.com' -d '{}' "$URL/subscribe")"
+          echo "графік: $(curl -s "$URL/schedule" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log("звідки "+j.via+", днів "+j.days.length+", змінився "+j.updatedAt)}catch(e){console.log("ще немає")}})')"
       - name: Повідомити сайту адресу сервісу
         if: steps.keys.outputs.ok == '1'
         run: |
