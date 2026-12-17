@@ -61,5 +61,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/push.json
           git commit -m "Адреса сервісу сповіщень"
+          git checkout -- worker/wrangler.toml
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q && exit 0; sleep 5; done
           exit 1
