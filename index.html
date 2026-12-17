@@ -223,7 +223,7 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
       <div class="acts" style="margin-top:8px"><button class="btn wide" type="button" id="ncopy">Скопіювати код</button><button class="btn wide" type="button" id="ntest">Перевірити сповіщення</button></div>
     </div>
     <div class="lbl">Мої дані</div>
-    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані. Якщо увімкнете сповіщення, номери груп, адреса для сповіщень від браузера і ключ для них будуть у коді, який ви самі додасте на GitHub як секрет.</p>
+    <p class="note" style="font-size:12.5px">Усе приватно. Ваші адреси, групи й історія графіків зберігаються лише в цьому браузері й нікуди не надсилаються, тож ніхто їх не бачить. Сторінка тільки завантажує загальний графік і погоду у Львові (щоб показати сніг), однакові для всіх. Як і будь-який сайт, GitHub, де сторінка розміщена, і погодний сервіс Open-Meteo бачать звичайні звернення, але не ваші дані. Якщо увімкнете сповіщення, сервіс сповіщень зберігатиме номери ваших груп і технічну адресу браузера для сповіщень, без адрес та імен. Вимкнете сповіщення, і цей запис буде видалено.</p>
     <div class="acts"><button class="btn danger wide" type="button" id="wipe">Стерти все з цього пристрою</button><button class="btn pri wide" type="submit">Готово</button></div>
   </form>
 </dialog>
@@ -355,7 +355,7 @@ async function load(){
 function openForm(p){editId=p?p.id:null;$('fh').textContent=p?'Змінити адресу':'Моя адреса';$('fn').value=p?p.name||'':'';$('fa').value=p?p.address||'':'';$('fg').value=p?p.group:'';$('ferr').textContent='';$('fdel').hidden=!p;
   try{$('dlg').showModal()}catch(x){$('dlg').setAttribute('open','')}}
 $('fg').insertAdjacentHTML('beforeend',GROUPS.map(g=>`<option value="${g}">Група ${g}</option>`).join(''));
-function savePlaces(){LS.set('svitlo-places',places);LS.set('svitlo-sel',sel)}
+function savePlaces(){LS.set('svitlo-places',places);LS.set('svitlo-sel',sel);if(typeof pushSync==='function')setTimeout(pushSync,0)}
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-id]');if(c){sel=c.dataset.id;savePlaces();render();return}
   const a=e.target.closest('#editp');if(a){e.preventDefault();openForm(cur());return}
@@ -365,7 +365,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='fdel'){places=places.filter(p=>p.id!==editId);sel=places[0]?.id||'';savePlaces();$('dlg').close();render()}
   else if(t.id==='histb')openHist();
   else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;pushInit();try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
-  else if(t.id==='wipe'){if(t.dataset.sure){for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg'])try{localStorage.removeItem(k)}catch(x){}
+  else if(t.id==='wipe'){if(t.dataset.sure){pushOff();for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg','svitlo-vapid','svitlo-push-on','svitlo-push-synced','svitlo-push-key'])try{localStorage.removeItem(k)}catch(x){}
       places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
     else{t.dataset.sure='1';t.textContent='Так, стерти все'}}
 });
@@ -377,20 +377,40 @@ const u8=b=>{b=b.replace(/-/g,'+').replace(/_/g,'/');const r=atob(b+'='.repeat((
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function pushReg(){return navigator.serviceWorker.ready}
 function pushNote(t){$('nnote').textContent=t}
-async function showCode(s){const gs=[...new Set(places.map(p=>p.group))],v=LS.get('svitlo-vapid',{});
-  $('ncode').value=JSON.stringify({groups:gs,sub:s.toJSON(),key:v.d});$('nbox').hidden=false}
+const NOTE_SRV='Про новий чи змінений графік вашої групи і за пів години до відключення. Сповіщення надсилає наш сервіс на Cloudflare: він зберігає лише номери груп і технічну адресу браузера для сповіщень, без адрес, імен і назв.';
+const NOTE_OWN='Про новий чи змінений графік вашої групи і за пів години до відключення. Працює лише для власника цієї копії сайту на GitHub. Сповіщення надсилає GitHub, тож вони можуть запізнюватися на 15–30 хвилин, а іноді й більше.';
+let PUSH_URL='';
+const myGroups=()=>[...new Set(places.map(p=>p.group))].sort();
+const keyOf=s=>b64(s?.options?.applicationServerKey||new ArrayBuffer(0));
+async function srvKey(fresh){const c=LS.get('svitlo-push-key','');if(c&&!fresh)return c;const r=await fetch(PUSH_URL+'/vapid',{cache:'no-store'});if(!r.ok)throw new Error('vapid');const k=(await r.json()).key;LS.set('svitlo-push-key',k);return k}
+const post=(path,body)=>fetch(PUSH_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(path);return r});
+async function subWith(key){const reg=await pushReg();let s=await reg.pushManager.getSubscription();
+  if(s&&keyOf(s)!==key){try{if(PUSH_URL)await post('/unsubscribe',{endpoint:s.endpoint})}catch(e){}await s.unsubscribe();s=null}
+  return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)})}
+async function srvSync(s){const gs=myGroups(),sig=s.endpoint+'|'+gs.join(',');if(LS.get('svitlo-push-synced','')===sig)return;
+  if(gs.length)await post('/subscribe',{sub:s.toJSON(),groups:gs});else await post('/unsubscribe',{endpoint:s.endpoint});
+  LS.set('svitlo-push-synced',sig)}
+// Тримає підписку в актуальному стані: після зміни адрес і при переході на сервіс сповіщень.
+async function pushSync(){if(!PUSH_URL||!pushOk()||Notification.permission!=='granted')return;
+  try{const reg=await pushReg();let s=await reg.pushManager.getSubscription();if(!s&&!LS.get('svitlo-push-on',false))return;
+    if(!s&&!myGroups().length)return;
+    const key=await srvKey();if(!s||keyOf(s)!==key)s=await subWith(key);LS.set('svitlo-push-on',true);await srvSync(s)}catch(e){}}
+async function showCode(s){const v=LS.get('svitlo-vapid',{});
+  $('ncode').value=JSON.stringify({groups:myGroups(),sub:s.toJSON(),key:v.d});$('nbox').hidden=false}
 async function pushInit(){const t=$('nt');if(!pushOk()){t.disabled=true;pushNote('Цей браузер не вміє показувати сповіщення від сайтів.');return}
-  try{const s=await(await pushReg()).pushManager.getSubscription();t.checked=!!s&&Notification.permission==='granted';if(t.checked)showCode(s);else $('nbox').hidden=true}catch(e){}}
+  pushNote(PUSH_URL?NOTE_SRV:NOTE_OWN);$('nbox').hidden=true;
+  try{const s=await(await pushReg()).pushManager.getSubscription();t.checked=!!s&&Notification.permission==='granted';if(t.checked&&!PUSH_URL)showCode(s)}catch(e){}}
 async function pushOn(){const t=$('nt');
   if(!places.length){t.checked=false;pushNote('Спершу додайте адресу з групою.');return}
   const perm=await Notification.requestPermission();
   if(perm!=='granted'){t.checked=false;pushNote('Сповіщення заборонені. Дозвольте їх для цього сайту в налаштуваннях браузера й увімкніть ще раз.');return}
-  try{const reg=await pushReg(),v=await vapid();let s=await reg.pushManager.getSubscription();
-    if(s&&b64(s.options?.applicationServerKey||new ArrayBuffer(0))!==v.pub){await s.unsubscribe();s=null}
-    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(v.pub)});showCode(s)}
+  try{if(PUSH_URL){const s=await subWith(await srvKey(true));LS.set('svitlo-push-on',true);LS.set('svitlo-push-synced','');await srvSync(s);pushNote('Сповіщення увімкнено. '+NOTE_SRV)}
+    else{const v=await vapid();showCode(await subWith(v.pub))}}
   catch(e){t.checked=false;pushNote('Не вдалося увімкнути сповіщення. Спробуйте ще раз або встановіть сайт як додаток.')}}
-async function pushOff(){try{const s=await(await pushReg()).pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}
+async function pushOff(){LS.set('svitlo-push-on',false);LS.set('svitlo-push-synced','');
+  try{const s=await(await pushReg()).pushManager.getSubscription();if(s){if(PUSH_URL)try{await post('/unsubscribe',{endpoint:s.endpoint})}catch(e){}await s.unsubscribe()}}catch(e){}
   $('nbox').hidden=true;$('ncode').value=''}
+fetch('data/push.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(j.url||'')){PUSH_URL=j.url;pushSync()}}).catch(()=>{});
 $('nt').addEventListener('change',e=>{e.stopPropagation();if(e.target.checked)pushOn();else pushOff()});
 $('ncopy').addEventListener('click',async()=>{const b=$('ncopy');try{await navigator.clipboard.writeText($('ncode').value)}catch(e){$('ncode').select();document.execCommand('copy')}b.textContent='Скопійовано';setTimeout(()=>b.textContent='Скопіювати код',2000)});
 $('ntest').addEventListener('click',async()=>{try{(await pushReg()).showNotification('Є світло',{body:'Так виглядатимуть сповіщення.',icon:'icons/icon-192.png',tag:'test'})}catch(e){pushNote('Не вдалося показати сповіщення.')}});

@@ -31,6 +31,8 @@ jobs:
         run: |
           # Журнали Actions публічні: тут нічого не друкуємо.
           if [ -z "$PUSH_SUBSCRIPTION" ]; then exit 0; fi
+          # Коли працює сервіс сповіщень на Cloudflare (є data/push.json), цей спосіб вимкнено.
+          if [ -s data/push.json ]; then exit 0; fi
           pip install -q "pywebpush>=2,<3" >/dev/null 2>&1 || true
           python scripts/notify.py "$RUNNER_TEMP/old.json" data/schedule.json >/dev/null 2>&1 || true
       - name: Зберегти, якщо змінився
