@@ -85,6 +85,8 @@ form .btn:not(.pri){background:var(--bg)}
 .win.past,.win.past .wc{color:var(--faint)}
 .unk{color:var(--soft);font-size:15px}
 .free{margin-top:12px;color:var(--soft);font-weight:600}
+.win .tm{white-space:nowrap}.wins .win .wc{white-space:nowrap;flex-shrink:0}.win .wl{font-weight:500;color:var(--soft);font-size:.86em;white-space:nowrap}.win.past .wl{color:var(--faint)}
+.tot{padding:11px 0 0;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}.tot b{color:var(--ink);font-weight:700}
 .hist .win{padding:9px 0}.hist .wt{font-size:15px}.hist .wd{font-size:13px;color:var(--soft);font-weight:500}
 .meta{color:var(--faint);font-size:12.5px;display:grid;gap:4px;padding:4px 4px}
 .meta a,.note a{color:inherit}
@@ -228,6 +230,7 @@ const nice=d=>{const t=new Date(d+'T12:00:00Z');return `${WD[t.getUTCDay()]}, ${
 const short=d=>{const t=new Date(d+'T12:00:00Z');return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`};
 const toMin=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const dur=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return h?`${h} год${mm?' '+mm+' хв':''}`:`${mm} хв`};
+const hrs=m=>(Math.max(0,m)/60).toLocaleString('uk-UA',{maximumFractionDigits:2})+' год';
 const durBig=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return (h?`${h}<small>год</small>`:'')+`${mm}<small>хв</small>`};
 const hmOf=m=>{m=Math.floor(m)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const hmAt=t=>new Intl.DateTimeFormat('uk-UA',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(t));
@@ -268,7 +271,7 @@ function dayHtml(group,date,title,now){
     const ticks=['0','6','12','18','24'].map((t,i)=>`<i style="left:${i*25}%">${t}</i>`).join('');
     const rows=off.length?`<div class="wins">`+off.map(o=>{let k='',c;
       if(now!=null&&now>=o[1]){k='past';c='минуло'}else if(now!=null&&now>=o[0]){k='now';c='зараз'}else if(now!=null)c='через '+dur(o[0]-now);else c=dur(o[1]-o[0]);
-      return `<div class="win ${k}"><span class="wt">${esc(o[2])} – ${esc(o[3])}</span><span class="wc">${c}</span></div>`}).join('')+`</div>`:`<div class="free">Відключень не заплановано</div>`;
+      return `<div class="win ${k}"><span class="wt"><span class="tm">${esc(o[2])} – ${esc(o[3])}</span><span class="wl"> · ${hrs(o[1]-o[0])}</span></span><span class="wc">${c}</span></div>`}).join('')+`<div class="tot">Разом без світла: <b>${hrs(off.reduce((a,o)=>a+o[1]-o[0],0))}</b></div></div>`:`<div class="free">Відключень не заплановано</div>`;
     body=`<div class="barw" style="${now==null?'padding-top:0':''}"><div class="bar" role="img" aria-label="Графік на добу">${segs}${mark}</div>${tag}</div><div class="ticks">${ticks}</div>${rows}`}
   return `<section class="card"><div class="ch"><h2>${title}</h2><span>${nice(date)}</span></div>${body}</section>`}
 function histHtml(group,n){
@@ -276,7 +279,7 @@ function histHtml(group,n){
   if(!ds.length)return '';
   return `<section class="card hist"><div class="ch"><h2>Останні дні</h2><span>група ${esc(group)}</span></div>`+ds.map(d=>{const off=hist[d][group].off||[];
     const tot=off.reduce((a,o)=>a+Math.max(0,toMin(o.to)-toMin(o.from)),0);
-    return `<div class="win"><span><span class="wt">${short(d)}</span><br><span class="wd">${off.length?off.map(o=>esc(o.from)+'–'+esc(o.to)).join(', '):'без відключень'}</span></span><span class="wc">${tot?'без світла '+dur(tot):'світло було'}</span></div>`}).join('')+`</section>`}
+    return `<div class="win"><span><span class="wt">${short(d)}</span><br><span class="wd">${off.length?off.map(o=>esc(o.from)+'–'+esc(o.to)).join(', '):'без відключень'}</span></span><span class="wc">${tot?'без світла '+hrs(tot):'світло було'}</span></div>`}).join('')+`</section>`}
 function render(){
   const n=kyivNow(),p=cur(),st=stateOf(p,n);
   $('clock').textContent=n.hm;
