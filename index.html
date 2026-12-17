@@ -89,6 +89,12 @@ form .btn:not(.pri){background:var(--bg)}
 .win .tm{white-space:nowrap}.wins .win .wc{white-space:nowrap;flex-shrink:0}.wins .wt{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px}.win .wh{display:inline-block;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--off) 13%,var(--card));color:var(--soft);font-size:13px;font-weight:700;white-space:nowrap}.win.now .wh{background:var(--off);color:#fff}.win.past .wh{opacity:.6}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sm{border-radius:12px;padding:7px 11px;display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;line-height:1.3}.sm.off{background:color-mix(in srgb,var(--off) 13%,var(--card))}.sm.on{background:color-mix(in srgb,var(--sun) 17%,var(--card))}
 .sm::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--off);flex:none}.sm.on::before{background:var(--sun)}.sm b{font-size:16px;font-weight:800}.sm b small{font-size:.8em;font-weight:700;margin-left:3px}.sm span{font-size:12.5px;font-weight:600;color:var(--soft)}
+.hbtn{width:100%;display:flex;align-items:center;gap:12px;border:0;background:var(--card);border-radius:18px;padding:12px 14px;margin:0 0 12px;text-align:left;box-shadow:0 1px 2px light-dark(rgba(20,24,32,.05),transparent)}
+.hbtn .hic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--sun) 18%,var(--card));flex:none}.hbtn .hic svg{width:19px;height:19px}
+.hbtn .ht{flex:1;display:grid;line-height:1.3}.hbtn b{font-size:15px}.hbtn small{font-size:12.5px;color:var(--soft);font-weight:500}.hbtn .chev{width:18px;height:18px;color:var(--faint);flex:none}
+#hd form{max-height:88vh;overflow:auto}#hd .ch{margin-bottom:0}
+.hday{padding:12px 0;border-bottom:1px solid var(--line)}.hh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.hh b{font-size:15px;font-weight:700}.hh span{font-size:13px;color:var(--soft);font-weight:600}
+.mbar{position:relative;height:8px;border-radius:4px;background:var(--sun);overflow:hidden;margin:8px 0 6px}.hw{font-size:13px;color:var(--soft)}
 .hist .win{padding:9px 0}.hist .wt{font-size:15px}.hist .wd{font-size:13px;color:var(--soft);font-weight:500}
 .meta{color:var(--faint);font-size:12.5px;display:grid;gap:4px;padding:4px 4px}
 .meta a,.note a{color:inherit}
@@ -192,6 +198,15 @@ dialog[open]{animation:up .24s cubic-bezier(.2,.7,.3,1)}
   </form>
 </dialog>
 
+<dialog id="hd">
+  <form method="dialog">
+    <div class="ch"><h2>Історія відключень</h2><span id="hsub"></span></div>
+    <div id="hlist"></div>
+    <p class="note">Тут дні із загального графіка за останні два тижні та всі дні, які ця сторінка бачила на цьому пристрої, до 60 днів.</p>
+    <div class="acts"><button class="btn pri wide" type="submit">Готово</button></div>
+  </form>
+</dialog>
+
 <dialog id="setd">
   <form id="sf" method="dialog">
     <h2>Налаштування</h2>
@@ -278,12 +293,21 @@ function dayHtml(group,date,title,now){
       return `<div class="win ${k}"><span class="wt"><span class="tm">${esc(o[2])}–${esc(o[3])}</span><span class="wh">${hrs(o[1]-o[0])}</span></span><span class="wc">${c}</span></div>`}).join('')+`</div>`:`<div class="free">Відключень не заплановано</div>`;
     body=`<div class="barw" style="${now==null?'padding-top:0':''}"><div class="bar" role="img" aria-label="Графік на добу">${segs}${mark}</div>${tag}</div><div class="ticks">${ticks}</div>${rows}`}
   return `<section class="card"><div class="ch"><h2>${title}</h2><span>${nice(date)}</span></div>${body}</section>`}
+// Історія: минулі дні з загального графіка (14 днів) і з цього пристрою (до 60 днів).
+function pastDays(group,today){const m={};
+  for(const d of Object.keys(hist))if(d<today&&hist[d][group])m[d]=hist[d][group].off||[];
+  if(data&&Array.isArray(data.days))for(const d of data.days)if(d&&d.date<today&&d.groups&&Array.isArray(d.groups[group]))m[d.date]=d.groups[group];
+  return Object.keys(m).sort().reverse().map(d=>({date:d,off:m[d].map(o=>[toMin(o.from),toMin(o.to),String(o.from),String(o.to)]).filter(o=>o[1]>o[0]).sort((a,b)=>a[0]-b[0])}))}
 function histHtml(group,n){
-  const ds=Object.keys(hist).filter(d=>d<n.date&&hist[d][group]).sort().reverse().slice(0,7);
-  if(!ds.length)return '';
-  return `<section class="card hist"><div class="ch"><h2>Останні дні</h2><span>група ${esc(group)}</span></div>`+ds.map(d=>{const off=hist[d][group].off||[];
-    const tot=off.reduce((a,o)=>a+Math.max(0,toMin(o.to)-toMin(o.from)),0);
-    return `<div class="win"><span><span class="wt">${short(d)}</span><br><span class="wd">${off.length?off.map(o=>esc(o.from)+'–'+esc(o.to)).join(', '):'без відключень'}</span></span><span class="wc">${tot?'без світла '+hrs(tot):'світло було'}</span></div>`}).join('')+`</section>`}
+  const ds=pastDays(group,n.date);if(!ds.length)return '';
+  const w=ds.slice(0,7),avg=w.reduce((a,d)=>a+d.off.reduce((x,o)=>x+o[1]-o[0],0),0)/w.length;
+  return `<button class="hbtn" id="histb" type="button"><span class="hic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><span class="ht"><b>Історія відключень</b><small>${ds.length} ${plural(ds.length,'день','дні','днів')} · у середньому ${hrs(avg)} без світла</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}
+function plural(n,a,b,c){const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:m10>=2&&m10<=4&&(m100<12||m100>14)?b:c}
+function openHist(){const p=cur();if(!p)return;const n=kyivNow(),ds=pastDays(p.group,n.date);
+  $('hsub').textContent='група '+p.group;
+  $('hlist').innerHTML=ds.map(d=>{const t=d.off.reduce((a,o)=>a+o[1]-o[0],0);
+    return `<div class="hday"><div class="hh"><b>${nice(d.date)}</b><span>${t?hrs(t)+' без світла':'світло було весь день'}</span></div><div class="mbar">${d.off.map(o=>`<div class="seg" style="left:${o[0]/14.4}%;width:${(o[1]-o[0])/14.4}%"></div>`).join('')}</div><div class="hw">${d.off.length?d.off.map(o=>esc(o[2])+'–'+esc(o[3])).join(', '):'без відключень'}</div></div>`}).join('');
+  try{$('hd').showModal()}catch(x){$('hd').setAttribute('open','')}}
 function render(){
   const n=kyivNow(),p=cur(),st=stateOf(p,n);
   $('clock').textContent=n.hm;
@@ -334,6 +358,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='fcancel')$('dlg').close();
   else if(t.id==='fdel'){places=places.filter(p=>p.id!==editId);sel=places[0]?.id||'';savePlaces();$('dlg').close();render()}
   else if(t.id==='sync-btn')load();
+  else if(t.id==='histb')openHist();
   else if(t.id==='setb'){const f=$('sf');f.th.value=cfg.th;f.ac.value=cfg.ac;$('cm').checked=!!cfg.cm;try{$('setd').showModal()}catch(x){$('setd').setAttribute('open','')}}
   else if(t.id==='wipe'){if(t.dataset.sure){for(const k of ['svitlo-places','svitlo-history','svitlo-sel','svitlo-last','svitlo-cfg'])try{localStorage.removeItem(k)}catch(x){}
       places=[];hist={};sel='';cfg={...DEF};applyCfg();$('setd').close();delete t.dataset.sure;t.textContent='Стерти все з цього пристрою';render()}
