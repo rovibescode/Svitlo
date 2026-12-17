@@ -231,6 +231,7 @@ const nice=d=>{const t=new Date(d+'T12:00:00Z');return `${WD[t.getUTCDay()]}, ${
 const short=d=>{const t=new Date(d+'T12:00:00Z');return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`};
 const toMin=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const dur=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return h?`${h} год${mm?' '+mm+' хв':''}`:`${mm} хв`};
+const at=t=>(/^11\D/.test(String(t))?'об ':'о ')+t; // «об одинадцятій», «о десятій»
 const hn=m=>(Math.max(0,m)/60).toLocaleString('uk-UA',{maximumFractionDigits:2});
 const sumHtml=off=>{const t=off.reduce((a,o)=>a+o[1]-o[0],0);return `<div class="sum"><div class="sm off"><b>${hn(t)}<small>год</small></b><span>без світла</span></div><div class="sm on"><b>${hn(1440-t)}<small>год</small></b><span>зі світлом</span></div></div>`};
 const hrs=m=>(Math.max(0,m)/60).toLocaleString('uk-UA',{maximumFractionDigits:2})+' год';
@@ -250,10 +251,10 @@ function stateOf(p,n){
   if(!today)return {kind:'stale'};
   const c=today.find(o=>n.min>=o[0]&&n.min<o[1]);
   if(c){let end=c[1],lbl=c[3];if(end>=1440&&tomo&&tomo[0]&&tomo[0][0]===0){end=1440+tomo[0][1];lbl=tomo[0][3]+' завтра'}
-    return {kind:'off',next:'Увімкнуть о '+lbl,cdl:'До увімкнення',left:end-n.min}}
+    return {kind:'off',next:'Увімкнуть '+at(lbl),cdl:'До увімкнення',left:end-n.min}}
   const nx=today.find(o=>o[0]>n.min);
-  if(nx)return {kind:'on',next:'Вимкнуть о '+nx[2],cdl:'До вимкнення',left:nx[0]-n.min};
-  if(tomo&&tomo.length)return {kind:'on',next:'Вимкнуть завтра о '+tomo[0][2],cdl:'До вимкнення',left:1440-n.min+tomo[0][0]};
+  if(nx)return {kind:'on',next:'Вимкнуть '+at(nx[2]),cdl:'До вимкнення',left:nx[0]-n.min};
+  if(tomo&&tomo.length)return {kind:'on',next:'Вимкнуть завтра '+at(tomo[0][2]),cdl:'До вимкнення',left:1440-n.min+tomo[0][0]};
   return {kind:'on',cdl:tomo?'До кінця завтра':'Сьогодні',next:tomo?'Відключень не заплановано':'Більше відключень немає. Графік на завтра ще не опублікували.',left:null}}
 function arc(a0,a1,r){const p=a=>{const t=(a/1440)*2*Math.PI-Math.PI/2;return [120+r*Math.cos(t),120+r*Math.sin(t)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>720?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`}
 function ring(off,n){
@@ -302,9 +303,9 @@ function renderSync(){
   const box=$('sync'),b=$('sync-btn');let t,cls=syncSt,sub='';
   if(syncSt==='loading')t='Оновлюю дані…';
   else if(syncSt==='err')t='Немає зв’язку. Показую збережені дані';
-  else t=Date.now()-loadedAt<60000?'Дані оновлено щойно':'Дані оновлено о '+hmAt(loadedAt);
+  else t=Date.now()-loadedAt<60000?'Дані оновлено щойно':'Дані оновлено '+at(hmAt(loadedAt));
   if(data&&data.updatedAt){const age=(Date.now()-Date.parse(data.updatedAt))/60000;const p=cur(),n=kyivNow(),r=p&&dayRec(p.group,n.date);
-    sub='Графік змінювався о '+hmAt(data.updatedAt)+(r&&r.asOf?' · опубліковано '+r.asOf.slice(11)+', '+short(r.asOf.slice(0,10)):'');
+    sub='Графік змінювався '+at(hmAt(data.updatedAt))+(r&&r.asOf?' · опубліковано '+r.asOf.slice(11)+', '+short(r.asOf.slice(0,10)):'');
     if(syncSt==='ok'&&age>180){cls='old';sub='Дані давно не оновлювались, графік міг змінитися'}}
   box.className='sync '+cls;$('sync-t').textContent=t;$('sync-s').textContent=sub;b.disabled=syncSt==='loading';$('sync-bl').textContent=syncSt==='err'?'Ще раз':'Оновити'}
 function remember(){ // зберегти побачене в історію на пристрої, лише для своїх груп
